@@ -1,4 +1,4 @@
-"""What each side does. Edit ACTIONS at the bottom to change it."""
+"""What each tap does. Edit ACTIONS at the bottom to change it."""
 import ctypes
 import subprocess
 import time
@@ -26,7 +26,7 @@ _declare(_cf.CFRelease, None, c_void_p)
 _declare(_cf.CFDictionaryCreate, c_void_p, c_void_p, c_void_p, c_void_p,
          c_long, c_void_p, c_void_p)
 
-LEFT_ARROW = 123
+LEFT_ARROW, RIGHT_ARROW = 123, 124
 CONTROL_ARROW_FLAGS = 0x40000 | 0x800000 | 0x200000   # control, fn, keypad
 
 
@@ -61,14 +61,24 @@ def screenshot(folder=None):
     return f"screenshot saved to {path}"
 
 
-def space_left():
-    """Press Control-Left: slide to the desktop or full-screen app on the left."""
+def _control_arrow(arrow):
     for pressed in (True, False):
-        event = _app.CGEventCreateKeyboardEvent(None, LEFT_ARROW, pressed)
+        event = _app.CGEventCreateKeyboardEvent(None, arrow, pressed)
         _app.CGEventSetFlags(event, CONTROL_ARROW_FLAGS if pressed else 0)
         _app.CGEventPost(0, event)
         _cf.CFRelease(event)
+
+
+def space_left():
+    """Slide to the desktop or full-screen app on the left."""
+    _control_arrow(LEFT_ARROW)
     return "moved one space left"
 
 
-ACTIONS = {"LEFT": space_left, "RIGHT": screenshot}
+def space_right():
+    """Slide to the desktop or full-screen app on the right."""
+    _control_arrow(RIGHT_ARROW)
+    return "moved one space right"
+
+
+ACTIONS = {"LEFT": space_left, "RIGHT": space_right, "TRIPLE": screenshot}

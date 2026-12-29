@@ -1,8 +1,8 @@
-"""Tell whether you double-tapped the left or right side of a MacBook.
+"""React to double taps on the left or right of a MacBook, and to triple taps.
 
     python tapside.py calibrate    teach it your taps (do this first)
-    python tapside.py listen       print LEFT or RIGHT for each double tap
-    python tapside.py run          left: move one space left; right: screenshot
+    python tapside.py listen       print what it hears, without acting
+    python tapside.py run          slide on double taps, screenshot on triple taps
 """
 import argparse
 import json
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import sounddevice as sd
 
-from detector import RATE, DoubleTapDetector, fit_threshold
+from detector import RATE, TapDetector, fit_threshold
 
 HERE = Path(__file__).parent
 CALIBRATION = HERE / "calibration.json"
@@ -35,10 +35,10 @@ def builtin_mic():
              "list devices with: python -m sounddevice")
 
 
-def double_taps(device):
-    """Yield double taps from the microphone forever."""
+def tap_groups(device):
+    """Yield double and triple taps from the microphone forever."""
     chunks = queue.Queue()
-    detector = DoubleTapDetector()
+    detector = TapDetector()
 
     def callback(indata, frames, when, status):
         if status:
@@ -75,12 +75,15 @@ def calibrate(device, count):
               f"{count} times, pausing about a second between each. ")
         time.sleep(0.5)          # let the sound of the Enter key pass
         levels[side] = []
-        taps = double_taps(device)
-        for n in range(1, count + 1):
+        taps = tap_groups(device)
+        while len(levels[side]) < count:
             tap = next(taps)
+            if tap.count != 2:
+                print("  heard 3 taps, skipped; use 2")
+                continue
             levels[side].append(tap.level_db)
             save_clip(side, tap.clip)
-            print(f"  {n}/{count}  {tap.level_db:.1f} dB")
+            print(f"  {len(levels[side])}/{count}  {tap.level_db:.1f} dB")
         taps.close()
 
     threshold, accuracy = fit_threshold(levels["left"], levels["right"])
@@ -101,12 +104,14 @@ def load_threshold():
     return json.loads(CALIBRATION.read_text())["threshold_db"]
 
 
-def decide(level_db, threshold, input_age, action_age):
-    """Return (side or None, reason for ignoring the tap)."""
+def decide(count, level_db, threshold, input_age, action_age):
+    """Return (LEFT, RIGHT, TRIPLE or None, reason for ignoring the taps)."""
     if action_age < COOLDOWN:
         return None, "too soon after the last action"
     if input_age < INPUT_QUIET:
         return None, "you were typing or clicking"
+    if count == 3:
+        return "TRIPLE", ""
     if abs(level_db - threshold) < UNSURE_DB:
         return None, "too close to call"
     return ("LEFT" if level_db > threshold else "RIGHT"), ""
@@ -114,18 +119,21 @@ def decide(level_db, threshold, input_age, action_age):
 
 def run(device):
     from actions import (ACTIONS, can_capture_screen, can_press_keys,
-                         seconds_since_input)
+                         screenshot, seconds_since_input)
     threshold = load_threshold()
     if not can_press_keys():
         sys.exit("Allow the app running this in System Settings > Privacy & "
                  "Security > Accessibility, then run this again.")
-    if not can_capture_screen():
+    if screenshot in ACTIONS.values() and not can_capture_screen():
         sys.exit("Allow the app running this in System Settings > Privacy & "
                  "Security > Screen & System Audio Recording, then run this again.")
-    print("Running. Left: one space left. Right: screenshot. Ctrl+C to stop.")
+    print("Running. " + " ".join(f"{name}: {action.__name__}."
+                                 for name, action in ACTIONS.items())
+          + " Ctrl+C to stop.")
     last_action = float("-inf")
-    for tap in double_taps(device):
-        side, reason = decide(tap.level_db, threshold, seconds_since_input(),
+    for tap in tap_groups(device):
+        side, reason = decide(tap.count, tap.level_db, threshold,
+                              seconds_since_input(),
                               time.monotonic() - last_action)
         if side is None:
             print(f"ignored  {tap.level_db:.1f} dB, {reason}", flush=True)
@@ -139,15 +147,15 @@ def run(device):
 
 def listen(device):
     threshold = load_threshold()
-    print("Listening. Double-tap either side; Ctrl+C to stop.")
-    for tap in double_taps(device):
+    print("Listening. Tap two or three times; Ctrl+C to stop.")
+    for tap in tap_groups(device):
         side = "LEFT " if tap.level_db >= threshold else "RIGHT"
-        print(f"{side}  {tap.level_db:.1f} dB "
+        print(f"{tap.count} taps  {side}  {tap.level_db:.1f} dB "
               f"({tap.level_db - threshold:+.1f} from threshold)", flush=True)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Left/right double-tap detector")
+    parser = argparse.ArgumentParser(description="MacBook tap detector")
     parser.add_argument("command", choices=["calibrate", "listen", "run"])
     parser.add_argument("--device", type=int, help="input device number")
     parser.add_argument("--count", type=int, default=10,

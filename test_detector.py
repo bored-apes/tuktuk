@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from detector import RATE, DoubleTapDetector, fit_threshold
+from detector import RATE, TapDetector, fit_threshold
 from tapside import decide
 
 
@@ -20,7 +20,8 @@ def sound(taps, seconds=2.0):
 
 
 def detect(audio, chunk=512):
-    detector, found = DoubleTapDetector(), []
+    detector, found = TapDetector(), []
+    detector.feed(sound([], seconds=0.6))       # get past the warm-up
     for i in range(0, len(audio), chunk):
         found += detector.feed(audio[i:i + chunk])
     return found
@@ -30,9 +31,21 @@ class DetectorTest(unittest.TestCase):
     def test_double_tap_and_loudness(self):
         loud = detect(sound([(0.5, 0.4), (0.75, 0.4)]))
         soft = detect(sound([(0.5, 0.04), (0.75, 0.04)]))
-        self.assertEqual((len(loud), len(soft)), (1, 1))
+        self.assertEqual([t.count for t in loud + soft], [2, 2])
         self.assertAlmostEqual(loud[0].level_db - soft[0].level_db, 20, delta=1)
         self.assertGreater(len(loud[0].clip), 0.3 * RATE)
+
+    def test_triple_tap(self):
+        found = detect(sound([(0.5, 0.4), (0.7, 0.4), (0.9, 0.4)]))
+        self.assertEqual([t.count for t in found], [3])
+
+    def test_noisy_room_at_startup(self):
+        noise = np.random.default_rng(1).normal(0, 0.003, RATE * 5)
+        self.assertEqual(TapDetector().feed(noise), [])
+
+    def test_separate_double_taps(self):
+        found = detect(sound([(0.2, 0.4), (0.4, 0.4), (1.2, 0.04), (1.4, 0.04)]))
+        self.assertEqual([t.count for t in found], [2, 2])
 
     def test_ignores_single_and_slow_taps(self):
         self.assertEqual(detect(sound([(0.5, 0.4)])), [])
@@ -52,11 +65,12 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(accuracy, 1.0)
 
     def test_decide(self):
-        self.assertEqual(decide(-18, -25, 9, 9)[0], "LEFT")
-        self.assertEqual(decide(-30, -25, 9, 9)[0], "RIGHT")
-        self.assertIsNone(decide(-24.2, -25, 9, 9)[0])     # unclear side
-        self.assertIsNone(decide(-18, -25, 0.2, 9)[0])     # typing
-        self.assertIsNone(decide(-18, -25, 9, 0.2)[0])     # just acted
+        self.assertEqual(decide(2, -18, -25, 9, 9)[0], "LEFT")
+        self.assertEqual(decide(2, -30, -25, 9, 9)[0], "RIGHT")
+        self.assertEqual(decide(3, -25, -25, 9, 9)[0], "TRIPLE")
+        self.assertIsNone(decide(2, -24.2, -25, 9, 9)[0])     # unclear side
+        self.assertIsNone(decide(2, -18, -25, 0.2, 9)[0])     # typing
+        self.assertIsNone(decide(2, -18, -25, 9, 0.2)[0])     # just acted
 
 
 if __name__ == "__main__":

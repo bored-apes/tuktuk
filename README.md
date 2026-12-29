@@ -1,51 +1,102 @@
-# tapside
+# TukTuk
 
-Double-tap your MacBook with a fingernail and it prints `LEFT` or `RIGHT`.
+Tap your MacBook with a fingernail to switch desktops or take a screenshot.
 
-The mics are on the left, so left taps sound louder. Calibration finds the
-loudness that best separates your left taps from your right taps.
+| Tap | Action |
+|---|---|
+| Two, left side | Slide to the desktop or full-screen app on the left |
+| Two, right side | Slide to the desktop or full-screen app on the right |
+| Three, anywhere | Save a screenshot to the Desktop |
 
-## Setup
+TukTuk is a small native menu bar app for MacBooks with macOS 13 or later. On an
+M1 MacBook Air it uses about 11 MB of memory and 0.1% CPU. macOS's own audio
+service uses about 2% of one core while any app listens to the microphone.
+
+## Install
+
+1. Unzip `TukTuk.zip` and move `TukTuk.app` to Applications.
+2. Open it. TukTuk isn't notarized by Apple, so macOS blocks it the first time:
+   go to System Settings > Privacy & Security and click **Open Anyway**.
+3. Allow the microphone, then follow the short setup to teach it your taps.
+   Tick **Start TukTuk when I log in** at the end if you want it always on.
+4. Allow TukTuk under Accessibility (to slide) and, after your first three-tap
+   screenshot, under Screen Recording.
+
+After installing a new version, macOS may ask for these permissions again.
+
+## Privacy
+
+TukTuk measures loudness as sound arrives. It never records, saves or sends
+audio, and has no network code. macOS shows its orange microphone dot while
+TukTuk listens. **Pause** in the menu turns the microphone off, and so does the
+screen going to sleep.
+
+## Limits
+
+- Loudness mixes up *where* you tap with *how hard*: a gentle tap on the near
+  side can seem to come from the far side. Unclear taps are ignored.
+- TukTuk ignores taps within a second of typing, clicking or its last action.
+- Other sharp double sounds, such as music with clicks, can set it off.
+
+## Build
+
+Needs Apple's command line tools (`xcode-select --install`).
+
+```bash
+mac/build.sh
+```
+
+This makes `mac/build/TukTuk.app` and `mac/build/TukTuk.zip`.
+
+## Python prototype
+
+The original version, kept for experiments and for training a model later.
+
+### Setup
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-## Use
+### Use
 
 ```bash
 .venv/bin/python tapside.py calibrate
-.venv/bin/python tapside.py listen   # only prints the side
+.venv/bin/python tapside.py listen   # only prints what it hears
 .venv/bin/python tapside.py run      # does something
 ```
 
-| Double tap | Action |
+| Tap | Action |
 |---|---|
-| Left | Slide to the desktop or full-screen app on the left (Control-Left) |
-| Right | Save a screenshot to the Desktop |
+| Two, left | Slide to the desktop or full-screen app on the left (Control-Left) |
+| Two, right | Slide to the desktop or full-screen app on the right (Control-Right) |
+| Three, anywhere | Save a screenshot to the Desktop |
 
-Change these in `actions.py`. `run` ignores taps that are too close to call,
+Taps in a group must be at most 0.35 seconds apart. A double tap acts after that
+long, because it has to wait for a possible third tap.
+
+Change the actions in `actions.py`. `run` ignores taps that are too close to call,
 within a second of typing or clicking, or within a second of the last action.
-It needs Accessibility and Screen Recording permission for the app you run it
-from.
+It needs Accessibility permission for the app you run it from, plus Screen
+Recording for screenshots.
 
 macOS asks for microphone access the first time. Tap about equally hard on
 both sides, at the same distance from the edge each time.
 
-## Limits
+### Limits
 
 Loudness mixes up *where* you tap with *how hard*: a gentle left tap can look
 like a right tap. macOS exposes the mics as one channel, so comparing arrival
 times between them isn't possible here.
 
-## Training a model later
+### Training a model later
 
 Calibration saves every double tap as a WAV in `data/left` and `data/right`.
 Run it several times, varying how hard you tap, to build a dataset. A model can
 use the tap's tone as well as its loudness. `data/` stays out of git.
 
-## Tests
+### Tests
 
 ```bash
 .venv/bin/python -m unittest
