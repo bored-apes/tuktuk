@@ -14,7 +14,8 @@ service uses about 2% of one core while any app listens to the microphone.
 
 ## Install
 
-1. Unzip `TukTuk.zip` and move `TukTuk.app` to Applications.
+1. Download `TukTuk.zip` from
+   [Releases](https://github.com/bored-apes/tuktuk/releases/latest), unzip it and move `TukTuk.app` to Applications.
 2. Open it. TukTuk isn't notarized by Apple, so macOS blocks it the first time:
    go to System Settings > Privacy & Security and click **Open Anyway**.
 3. Allow the microphone, then follow the short setup to teach it your taps.
@@ -47,6 +48,10 @@ mac/build.sh
 ```
 
 This makes `mac/build/TukTuk.app` and `mac/build/TukTuk.zip`.
+
+## License
+
+[MIT](LICENSE)
 
 ## Python prototype
 
