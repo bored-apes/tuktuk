@@ -2,11 +2,16 @@
 
 Tap your MacBook with a fingernail to switch desktops or take a screenshot.
 
-| Tap | Action |
+| Tap | Does this at first |
 |---|---|
 | Two, left side | Slide to the desktop or full-screen app on the left |
 | Two, right side | Slide to the desktop or full-screen app on the right |
-| Three, anywhere | Save a screenshot to the Desktop |
+| Three, left side | Save a screenshot to the Desktop |
+| Three, right side | Save a screenshot to the Desktop |
+
+To change any of them, click the hand icon in the menu bar and pick from: slide
+left or right, Mission Control, previous app, screenshot, play or pause, next or
+previous track, mute, turn the screen off, open any app or file, or nothing.
 
 TukTuk is a small native menu bar app for MacBooks with macOS 13 or later. On an
 M1 MacBook Air it uses about 11 MB of memory and 0.1% CPU. macOS's own audio
@@ -23,7 +28,11 @@ service uses about 2% of one core while any app listens to the microphone.
 4. Allow TukTuk under Accessibility (to slide) and, after your first three-tap
    screenshot, under Screen Recording.
 
-After installing a new version, macOS may ask for these permissions again.
+### Updating
+
+Quit TukTuk, replace it in Applications and open it. If macOS says a permission is
+missing although it looks switched on, remove TukTuk from that list with the minus
+button, then allow it again. Your taps and chosen actions are kept.
 
 ## Privacy
 

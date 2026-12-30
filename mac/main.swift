@@ -3,13 +3,17 @@ import AVFoundation
 import ServiceManagement
 
 final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private static let unsureDB = 1.5      // do nothing this close to the threshold
     private static let inputQuiet = 1.0    // ignore taps just after typing or clicking
     private static let cooldown = 1.0      // seconds to wait after an action
 
     private let microphone = Microphone()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let status = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let gestures = Gesture.allCases.map { gesture in
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        item.representedObject = gesture
+        return item
+    }
     private let pause = NSMenuItem(title: "", action: #selector(togglePause), keyEquivalent: "")
     private let login = NSMenuItem(title: "Start at Login", action: #selector(toggleLogin),
                                    keyEquivalent: "")
@@ -25,7 +29,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = icon
         let menu = NSMenu()
         menu.delegate = self
-        menu.items = [status, .separator(), pause,
+        menu.items = [status, .separator()] + gestures + [.separator(), pause,
                       NSMenuItem(title: "Calibrate…", action: #selector(calibrate),
                                  keyEquivalent: ""),
                       login, .separator(),
@@ -80,19 +84,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let calibration else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if now - lastAction < Self.cooldown
-            || Actions.secondsSinceInput() < Self.inputQuiet { return }
+            || Action.secondsSinceInput() < Self.inputQuiet { return }
 
-        let gesture: Gesture
-        let margin = group.level - calibration.threshold
-        if group.count == 3 {
-            gesture = .triple
-        } else if abs(margin) < Self.unsureDB {
-            message = "Last tap: too close to call"
+        guard let gesture = Gesture.from(group, calibration) else {
+            message = "Last tap: left or right was unclear"
             return
-        } else {
-            gesture = (margin > 0) == calibration.leftIsLouder ? .left : .right
         }
-        message = "\(gesture.rawValue): \(Actions.perform(gesture))"
+        if gesture.action == .nothing { return }
+        let problem = gesture.action.perform(path: gesture.path)
+        message = "\(gesture.title): \(problem ?? gesture.actionTitle)"
         lastAction = ProcessInfo.processInfo.systemUptime
         item.button?.highlight(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
@@ -101,9 +101,36 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in gestures {
+            guard let gesture = item.representedObject as? Gesture else { continue }
+            item.title = "\(gesture.title): \(gesture.actionTitle)"
+            item.submenu = NSMenu()
+            for action in Action.allCases {
+                let choice = NSMenuItem(title: action.title, action: #selector(choose),
+                                        keyEquivalent: "")
+                choice.representedObject = (gesture, action)
+                choice.state = gesture.action == action ? .on : .off
+                item.submenu?.addItem(choice)
+            }
+        }
         status.title = paused ? "Paused" : message
         pause.title = paused ? "Resume" : "Pause"
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func choose(_ sender: NSMenuItem) {
+        guard let (gesture, action) = sender.representedObject as? (Gesture, Action)
+        else { return }
+        if action != .open { return gesture.choose(action) }
+        let panel = NSOpenPanel()
+        panel.message = "Choose what \(gesture.title.lowercased()) should open."
+        panel.prompt = "Choose"
+        panel.canChooseDirectories = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url {
+            gesture.choose(.open, path: url.path)
+        }
     }
 
     @objc private func togglePause() {

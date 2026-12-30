@@ -54,7 +54,7 @@ final class CalibrationWindow: NSObject, NSWindowDelegate {
 
     func heard(_ group: TapGroup) {
         guard step == .left || step == .right else { return }
-        if Actions.secondsSinceInput() < 1 { return }
+        if Action.secondsSinceInput() < 1 { return }
         if group.count != 2 {
             detail.stringValue = "That was three taps. Use two for this part."
             return
@@ -79,7 +79,7 @@ final class CalibrationWindow: NSObject, NSWindowDelegate {
         case .done:
             if login.state == .on { try? SMAppService.mainApp.register() }
             window.close()
-            Actions.askToPressKeys()
+            Action.askToPressKeys()
         case .left, .right: break
         }
     }
@@ -107,9 +107,9 @@ final class CalibrationWindow: NSObject, NSWindowDelegate {
             button.title = "Try Again"
         case .done:
             heading.stringValue = "You're set"
-            detail.stringValue = "Two taps on the left or right slide between desktops. "
-                + "Three taps take a screenshot. To slide, macOS will ask you to allow "
-                + "TukTuk under Accessibility."
+            detail.stringValue = "Two taps slide between desktops and three take a screenshot. "
+                + "Click the hand icon in the menu bar to change what each does. macOS "
+                + "will ask you to allow TukTuk under Accessibility."
             button.title = "Done"
         }
     }

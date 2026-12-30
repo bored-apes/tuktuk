@@ -3,3 +3,4 @@ __pycache__/
 calibration.json
 data/
 mac/build/
+.DS_Store
